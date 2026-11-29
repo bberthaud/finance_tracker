@@ -1,0 +1,19 @@
+---
+description: Quand l'utilisateur valide une feature, créer une PR vers master avec auto-merge CI
+alwaysApply: true
+---
+
+# Validation de feature → PR → merge auto
+
+Quand l'utilisateur **valide une feature** (ex. « valide », « valide la feature », « OK pour merger », « crée la PR »), appliquer ce flux :
+
+1. **Branche** : s'assurer que le travail est sur une branche feature (pas `master`), commitée et poussée sur `origin`.
+2. **PR** : créer une PR vers `master` avec `gh pr create` (titre + résumé + plan de test), puis activer l'auto-merge :
+   ```
+   gh pr merge --auto --squash --delete-branch
+   ```
+   Si `--auto` échoue (réglages repo), le workflow GitHub `auto-merge.yml` prendra le relais dès que la CI est verte.
+3. **Ne pas merger manuellement** tant que la CI n'est pas verte ; laisser CI + auto-merge faire le merge dans `master` et supprimer la branche feature.
+4. **Après coup** : donner l'URL de la PR ; si la CI est déjà verte et le merge fait, confirmer le merge + suppression de branche.
+
+Ne pas créer de PR spontanément : uniquement quand l'utilisateur valide explicitement la feature.
