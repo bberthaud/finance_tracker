@@ -56,6 +56,9 @@ sequenceDiagram
         Bank->>Woob: woob bank history <id> -n 30 -f json (timeout 120 s)
         alt Succès
             Woob-->>Bank: JSON
+            opt exactement 30 opérations
+                Bank-->>Bank: warning saturation (historique peut-être tronqué)
+            end
         else Erreur, timeout ou JSON invalide
             Bank-->>Bank: log de l'erreur, compte suivant
         end
@@ -85,6 +88,14 @@ sequenceDiagram
     participant Notion as API Notion
 
     U->>App: ouvre la page, saisit le mot de passe
+    alt première fois dans la session et pas démo
+        App->>Notion: lit toutes les pages
+        App->>Drive: réécrit transactions.csv
+        App->>Cache: vide le cache
+        Note over App: flag session notion_auto_refreshed
+    else échec du refresh auto
+        App-->>App: message d'erreur, on continue avec le CSV Drive
+    end
     App->>Cache: get_transactions()
     alt Données en cache (moins d'1 h)
         Cache-->>App: DataFrame
@@ -101,6 +112,8 @@ sequenceDiagram
     App->>Drive: réécrit transactions.csv
     App->>App: relance la page (rerun), qui relit le CSV
 ```
+
+Hors mode démo, la première ouverture d'une session Streamlit rafraîchit automatiquement Notion → Drive (une seule fois, via le flag `notion_auto_refreshed`). Un échec n'empêche pas l'affichage : l'app retombe sur le CSV Drive déjà présent. Le bouton « Recharger depuis Notion » reste disponible pour forcer une mise à jour pendant la session.
 
 Les échecs de chargement lèvent une exception `DataLoadError` au lieu de renvoyer `None`. Streamlit ne met pas les exceptions en cache : une erreur passagère (réseau, quota Drive) n'est donc pas mémorisée pendant une heure.
 

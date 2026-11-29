@@ -83,6 +83,21 @@ def test_pas_de_bouton_recharger_en_demo(demo_env):
     assert not [b for b in at.sidebar.button if "Recharger" in b.label]
 
 
+def test_pas_de_refresh_auto_en_demo(demo_env, monkeypatch):
+    """Le mode démo ne doit pas appeler Notion à l'ouverture."""
+    calls: list[int] = []
+
+    def boom(*_args, **_kwargs):
+        calls.append(1)
+        raise AssertionError("reload_from_notion ne doit pas être appelé en démo")
+
+    monkeypatch.setattr("notion.fetch_transactions_from_notion", boom)
+    at = login(start())
+    assert not at.exception
+    assert calls == []
+    assert len(plotly_charts(at)) == 2
+
+
 @pytest.mark.parametrize("periode", ["mois", "trimestre", "annee"])
 @pytest.mark.parametrize("groupe", ["parent", "enfant"])
 def test_toutes_les_combinaisons_de_vues(demo_env, periode, groupe):
