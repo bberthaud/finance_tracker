@@ -31,6 +31,7 @@ PLOTLY_CONFIG = {"displayModeBar": False}
 CHART_HEIGHT = 450
 COMPTES = ["PERSO", "JOINT"]
 HIDE_AMOUNTS_KEY = "masquer_montants"
+NOTION_AUTO_REFRESHED_KEY = "notion_auto_refreshed"
 HIDDEN_AMOUNT = "••• €"
 NO_EXPENSE_MESSAGE = "Aucune dépense à afficher pour cette période."
 
@@ -125,6 +126,23 @@ def reload_from_notion() -> None:
 
     df = fetch_transactions_from_notion()
     store_drive_message(save_to_drive(get_drive_service(), df))
+
+
+def maybe_auto_refresh_from_notion() -> None:
+    """Une fois par session (hors démo) : Notion → Drive, puis lecture du CSV."""
+    if is_demo_mode() or st.session_state.get(NOTION_AUTO_REFRESHED_KEY):
+        return
+    st.session_state[NOTION_AUTO_REFRESHED_KEY] = True
+    with st.spinner("Mise à jour depuis Notion…"):
+        try:
+            reload_from_notion()
+            st.cache_data.clear()
+        except Exception as exc:
+            st.session_state.drive_message = {
+                "type": "error",
+                "message": f"Rechargement depuis Notion impossible : {exc}",
+                "icon": "❌",
+            }
 
 
 def pie_title(periode_specifique: str, lissage: bool) -> str:
@@ -389,6 +407,8 @@ def main() -> None:
 
     if not check_password():
         st.stop()
+
+    maybe_auto_refresh_from_notion()
 
     try:
         df = get_transactions()

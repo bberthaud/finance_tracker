@@ -1,3 +1,4 @@
+import json
 import logging
 import subprocess
 from types import SimpleNamespace
@@ -113,3 +114,29 @@ class TestRecuperation:
             raise FileNotFoundError(cmd[0])
 
         assert bank.get_transactions_from_woob(run=fake_run) == []
+
+    def test_avertissement_saturation_historique(self, comptes, caplog):
+        item = {
+            "id": "id0@cragr",
+            "date": "2026-09-14",
+            "label": "OP",
+            "category": None,
+            "amount": "-1.00",
+            "raw": None,
+        }
+        saturated = json.dumps([{**item, "id": f"id{i}@cragr"} for i in range(bank.WOOB_HISTORY_LIMIT)])
+
+        def fake_run(cmd, **kwargs):
+            if "perso@cragr" in cmd:
+                return completed(saturated)
+            return completed("[]")
+
+        with caplog.at_level(logging.WARNING, logger="bank"):
+            txs = bank.get_transactions_from_woob(run=fake_run)
+
+        assert len(txs) == bank.WOOB_HISTORY_LIMIT
+        warnings = [r.message for r in caplog.records if r.name == "bank" and r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert "historique saturé pour PERSO" in warnings[0]
+        assert str(bank.WOOB_HISTORY_LIMIT) in warnings[0]
+        assert "JOINT" not in warnings[0]

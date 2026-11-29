@@ -106,6 +106,13 @@ def get_transactions_from_woob(
             parsed = parse_woob_history(result.stdout, compte)
             transactions.extend(parsed)
             counts[compte] = len(parsed)
+            if len(parsed) == WOOB_HISTORY_LIMIT:
+                logger.warning(
+                    "Woob : historique saturé pour %s (%s opérations = limite) — "
+                    "des opérations plus anciennes peuvent manquer",
+                    compte,
+                    WOOB_HISTORY_LIMIT,
+                )
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             logger.exception("Woob : sortie invalide pour %s", compte)
 
