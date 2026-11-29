@@ -124,9 +124,7 @@ class TestRecuperation:
             "amount": "-1.00",
             "raw": None,
         }
-        saturated = json.dumps(
-            [{**item, "id": f"id{i}@cragr"} for i in range(bank.WOOB_HISTORY_LIMIT)]
-        )
+        saturated = json.dumps([{**item, "id": f"id{i}@cragr"} for i in range(bank.WOOB_HISTORY_LIMIT)])
 
         def fake_run(cmd, **kwargs):
             if "perso@cragr" in cmd:
