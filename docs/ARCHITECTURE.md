@@ -56,9 +56,6 @@ sequenceDiagram
         Bank->>Woob: woob bank history <id> -n 30 -f json (timeout 120 s)
         alt Succès
             Woob-->>Bank: JSON
-            opt exactement 30 opérations
-                Bank-->>Bank: warning saturation (historique peut-être tronqué)
-            end
         else Erreur, timeout ou JSON invalide
             Bank-->>Bank: log de l'erreur, compte suivant
         end
@@ -73,6 +70,9 @@ sequenceDiagram
         else Erreur définitive (400…)
             Cron-->>Cron: log, transaction suivante
         end
+    end
+    opt au moins 30 ajoutées pour un compte
+        Cron-->>Cron: warning saturation (historique peut-être tronqué)
     end
     Note over Cron: code retour 1 si au moins une création a échoué
 ```

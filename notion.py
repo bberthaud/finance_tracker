@@ -4,12 +4,18 @@ import logging
 import os
 import sys
 import time
+from collections import Counter
 from functools import lru_cache
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set
 
 import polars as pl
 
-from bank import BankTransaction, get_transactions_from_woob, is_existing_transaction
+from bank import (
+    WOOB_HISTORY_LIMIT,
+    BankTransaction,
+    get_transactions_from_woob,
+    is_existing_transaction,
+)
 from processing import Transaction, preprocess_transactions
 
 logger = logging.getLogger("notion")
@@ -168,7 +174,12 @@ def send_transactions_to_notion(
     base = len(existing_ids)
 
     new = [tx for tx in transactions if not is_existing_transaction(tx["id"], existing_ids)]
-    success = sum(1 for tx in new if send_transaction_to_notion(tx, client, sleep))
+    added_by_compte: Counter[str] = Counter()
+    success = 0
+    for tx in new:
+        if send_transaction_to_notion(tx, client, sleep):
+            success += 1
+            added_by_compte[tx["compte"]] += 1
     failed = len(new) - success
     skipped = len(transactions) - len(new)
     logger.info(
@@ -178,6 +189,14 @@ def send_transactions_to_notion(
         skipped,
         base,
     )
+    for compte, count in sorted(added_by_compte.items()):
+        if count >= WOOB_HISTORY_LIMIT:
+            logger.warning(
+                "historique saturé pour %s (%s ajoutée(s) = limite) — "
+                "des opérations plus anciennes peuvent manquer",
+                compte,
+                count,
+            )
     return {"success": success, "failed": failed, "skipped": skipped, "base": base}
 
 
