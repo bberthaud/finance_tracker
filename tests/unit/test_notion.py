@@ -116,6 +116,41 @@ class TestSynchro:
         infos = [r.message for r in caplog.records if r.name == "notion" and r.levelno == logging.INFO]
         assert infos == ["Notion 1 ajoutée(s), 0 échec(s), 1 déjà présente(s) (base=2)"]
 
+    def test_avertissement_saturation_sur_ajouts(self, notion_env, caplog):
+        import bank
+
+        client = FakeNotionClient([])
+        saturated = [bank_tx(f"PERSO:new{i}") for i in range(bank.WOOB_HISTORY_LIMIT)]
+        below = [bank_tx(f"JOINT:new{i}", "JOINT") for i in range(bank.WOOB_HISTORY_LIMIT - 1)]
+
+        with caplog.at_level(logging.WARNING, logger="notion"):
+            result = notion.send_transactions_to_notion(
+                saturated + below,
+                client,
+                sleep=lambda s: None,
+            )
+
+        assert result["success"] == bank.WOOB_HISTORY_LIMIT + (bank.WOOB_HISTORY_LIMIT - 1)
+        warnings = [r.message for r in caplog.records if r.name == "notion" and r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert "historique saturé pour PERSO" in warnings[0]
+        assert f"{bank.WOOB_HISTORY_LIMIT} ajoutée(s) = limite" in warnings[0]
+        assert "JOINT" not in warnings[0]
+
+    def test_pas_d_avertissement_si_deja_presentes(self, notion_env, notion_pages, caplog):
+        import bank
+
+        client = FakeNotionClient(notion_pages)
+        already = [bank_tx("PERSO:a1b2c3")] * bank.WOOB_HISTORY_LIMIT
+
+        with caplog.at_level(logging.WARNING, logger="notion"):
+            result = notion.send_transactions_to_notion(already, client, sleep=lambda s: None)
+
+        assert result["success"] == 0
+        assert result["skipped"] == bank.WOOB_HISTORY_LIMIT
+        warnings = [r.message for r in caplog.records if r.name == "notion" and r.levelno == logging.WARNING]
+        assert warnings == []
+
     def test_code_retour_du_script(self, monkeypatch, notion_env, caplog):
         monkeypatch.setattr(notion, "get_transactions_from_woob", lambda: [bank_tx("PERSO:z")])
         monkeypatch.setattr(
